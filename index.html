@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Real Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+   <link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-screen">
+    <div class="container mx-auto p-6 max-w-6xl">
+        <div class="flex justify-between items-center mb-8">
+            <h1 class="text-4xl font-bold tracking-tight">Real Expense Tracker</h1>
+            <button onclick="toggleDarkMode()" class="p-3 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 tooltip" data-tooltip="Toggle Dark Mode">
+                <i id="themeIcon" class="fas fa-moon text-xl"></i>
+            </button>
+        </div>
+
+        <!-- Add/Edit Expense Form -->
+        <div class="card p-8 mb-8">
+            <h2 id="formTitle" class="text-2xl font-semibold mb-6">Add New Expense</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <input type="text" id="description" placeholder="Description (e.g., Grocery Shopping)" class="text-base">
+                <select id="currency" class="text-base">
+                    <option value="INR|₹">India (₹ INR)</option>
+                    <option value="USD|$">United States ($ USD)</option>
+                    <option value="EUR|€">Europe (€ EUR)</option>
+                    <option value="GBP|£">United Kingdom (£ GBP)</option>
+                    <option value="JPY|¥">Japan (¥ JPY)</option>
+                </select>
+                <select id="category" class="text-base">
+                    <option value="Food">Food</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Bills">Bills</option>
+                    <option value="Other">Other</option>
+                </select>
+                <input type="date" id="date" class="text-base">
+                <!-- Item List -->
+                <div class="md:col-span-2">
+                    <h3 class="text-lg font-semibold mb-4">Items</h3>
+                    <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                        <input type="text" id="itemName" placeholder="Item Name (e.g., Mango)" class="flex-1">
+                        <input type="number" id="itemQuantity" placeholder="Qty" min="0.01" step="0.01" class="w-full sm:w-28">
+                        <select id="itemUnit" class="w-full sm:w-36">
+                            <option value="Piece">Piece</option>
+                            <option value="kg">Kilogram (kg)</option>
+                            <option value="litre">Litre</option>
+                            <option value="gram">Gram</option>
+                            <option value="ton">Ton</option>
+                            <option value="quintal">Quintal</option>
+                        </select>
+                        <input type="number" id="itemPrice" placeholder="Per Unit Price" step="0.01" class="w-full sm:w-36">
+                        <input type="number" id="itemTotalPrice" placeholder="Total Price (Optional)" step="0.01" class="w-full sm:w-36">
+                        <button onclick="addItem()" class="bg-green-600 text-white hover:bg-green-700">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <div id="itemList" class="space-y-3 mb-6"></div>
+                    <button onclick="calculateTotal()" class="bg-amber-500 text-white hover:bg-amber-600">
+                        <i class="fas fa-calculator mr-2"></i> Calculate
+                    </button>
+                    <p class="mt-4 text-base">Total Amount: <span id="itemTotal" class="font-semibold">0.00</span></p>
+                </div>
+                <div class="md:col-span-2 flex gap-4">
+                    <button id="submitButton" onclick="submitExpense()" class="bg-blue-600 text-white hover:bg-blue-700 flex-1 tooltip" data-tooltip="Save Expense">
+                        <i class="fas fa-save mr-2"></i> Save Expense
+                    </button>
+                    <button id="cancelEdit" onclick="cancelEdit()" class="hidden bg-gray-600 text-white hover:bg-gray-700 flex-1 tooltip" data-tooltip="Cancel Edit">
+                        <i class="fas fa-times mr-2"></i> Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters and Data Management -->
+        <div class="card p-8 mb-8">
+            <h2 class="text-2xl font-semibold mb-6">Filters & Data</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <select id="categoryFilter" class="text-base">
+                    <option value="All">All Categories</option>
+                    <option value="Food">Food</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Bills">Bills</option>
+                    <option value="Other">Other</option>
+                </select>
+                <select id="currencyFilter" class="text-base">
+                    <option value="All">All Currencies</option>
+                    <option value="INR">India (₹ INR)</option>
+                    <option value="USD">United States ($ USD)</option>
+                    <option value="EUR">Europe (€ EUR)</option>
+                    <option value="GBP">United Kingdom (£ GBP)</option>
+                    <option value="JPY">Japan (¥ JPY)</option>
+                </select>
+                <input type="date" id="dateFilter" class="text-base">
+                <div class="flex gap-4">
+                    <button onclick="exportExpenses()" class="bg-green-600 text-white hover:bg-green-700 flex-1 tooltip" data-tooltip="Export to JSON">
+                        <i class="fas fa-download mr-2"></i> Export
+                    </button>
+                    <label class="bg-amber-500 text-white hover:bg-amber-600 flex-1 cursor-pointer tooltip" data-tooltip="Import from JSON">
+                        <i class="fas fa-upload mr-2"></i> Import
+                        <input type="file" id="importFile" accept=".json" onchange="importExpenses(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Expense List and Total -->
+        <div class="card p-8 mb-8">
+            <h2 class="text-2xl font-semibold mb-6">Expenses</h2>
+            <p class="text-lg mb-6">Total Expenses: <span id="total" class="font-semibold">0.00</span></p>
+            <ul id="expenseList" class="divide-y divide-gray-200 dark:divide-gray-700 max-h-96 overflow-y-auto"></ul>
+        </div>
+
+        <!-- Chart -->
+        <div class="card p-8">
+            <h2 class="text-2xl font-semibold mb-6">Expense Breakdown</h2>
+            <canvas id="expenseChart" class="max-h-80"></canvas>
+        </div>
+    </div>
+
+    <script>
+        let expenses = [];
+        let editId = null;
+        let chart = null;
+        let currentItems = [];
+
+        // Currency symbols
+        const currencySymbols = {
+            INR: '₹',
+            USD: '$',
+            EUR: '€',
+            GBP: '£',
+            JPY: '¥'
+        };
+
+        // Load and validate expenses from localStorage
+        function loadExpenses() {
+            try {
+                const stored = localStorage.getItem('expenses');
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    if (Array.isArray(parsed) && parsed.every(exp =>
+                        exp.id && exp.description && exp.currency && exp.symbol && exp.category && exp.date && Array.isArray(exp.items) &&
+                        exp.items.every(item => item.name && typeof item.quantity === 'number' && item.unit && typeof item.price === 'number') && typeof exp.amount === 'number'
+                    )) {
+                        expenses = parsed;
+                    } else {
+                        console.warn('Invalid expenses data in localStorage, resetting to empty array.');
+                        expenses = [];
+                        localStorage.setItem('expenses', JSON.stringify(expenses));
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading expenses from localStorage:', error);
+                expenses = [];
+                localStorage.setItem('expenses', JSON.stringify(expenses));
+            }
+        }
+
+        // Load data and initialize
+        window.onload = () => {
+            try {
+                loadTheme();
+                loadExpenses();
+                updateExpenseList();
+                updateTotal();
+                updateChart();
+                document.getElementById('categoryFilter').addEventListener('change', () => { updateExpenseList(); updateTotal(); updateChart(); });
+                document.getElementById('currencyFilter').addEventListener('change', () => { updateExpenseList(); updateTotal(); updateChart(); });
+                document.getElementById('dateFilter').addEventListener('change', () => { updateExpenseList(); updateTotal(); updateChart(); });
+            } catch (error) {
+                console.error('Initialization error:', error);
+                alert('Error loading the app. Please check your browser console (F12) and ensure internet connection.');
+            }
+        };
+
+        // Sanitize input to prevent XSS
+        function sanitizeInput(input) {
+            if (typeof input !== 'string') return '';
+            const div = document.createElement('div');
+            div.textContent = input;
+            return div.innerHTML;
+        }
+
+        // Add item to currentItems
+        function addItem() {
+            try {
+                const itemName = sanitizeInput(document.getElementById('itemName').value.trim());
+                const itemQuantity = parseFloat(document.getElementById('itemQuantity').value);
+                const itemUnit = document.getElementById('itemUnit').value;
+                const itemPrice = parseFloat(document.getElementById('itemPrice').value) || 0;
+                const itemTotalPrice = parseFloat(document.getElementById('itemTotalPrice').value) || 0;
+
+                if (!itemName) {
+                    alert('Please enter an item name.');
+                    return;
+                }
+                if (isNaN(itemQuantity) || itemQuantity <= 0) {
+                    alert('Please enter a valid quantity greater than 0.');
+                    return;
+                }
+                if (itemPrice <= 0 && itemTotalPrice <= 0) {
+                    alert('Please provide either Per Unit Price or Total Price.');
+                    return;
+                }
+
+                let perUnitPrice = itemPrice;
+                if (itemTotalPrice > 0) {
+                    perUnitPrice = itemTotalPrice / itemQuantity;
+                }
+                currentItems.push({ name: itemName, quantity: itemQuantity, unit: itemUnit, price: perUnitPrice });
+                updateItemList();
+                clearItemInputs();
+            } catch (error) {
+                console.error('Error adding item:', error);
+                alert('Error adding item. Please check your inputs.');
+            }
+        }
+
+        // Update item list display
+        function updateItemList() {
+            try {
+                const itemList = document.getElementById('itemList');
+                itemList.innerHTML = '';
+                currentItems.forEach((item, index) => {
+                    const totalItemPrice = item.quantity * item.price;
+                    const div = document.createElement('div');
+                    div.className = 'flex justify-between items-center bg-gray-100 dark:bg-gray-800 p-3 rounded-lg transition-all';
+                    div.innerHTML = `
+                        <span class="text-sm font-medium">${item.name} (Qty: ${item.quantity} ${item.unit}, Per ${item.unit}: ${item.price.toFixed(2)}, Total: ${totalItemPrice.toFixed(2)})</span>
+                        <button onclick="removeItem(${index})" class="text-red-500 hover:text-red-600 transition-colors p-2">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    `;
+                    itemList.appendChild(div);
+                });
+            } catch (error) {
+                console.error('Error updating item list:', error);
+                alert('Error displaying items. Please try again.');
+            }
+        }
+
+        // Remove item from currentItems
+        function removeItem(index) {
+            try {
+                currentItems.splice(index, 1);
+                updateItemList();
+                calculateTotal();
+            } catch (error) {
+                console.error('Error removing item:', error);
+                alert('Error removing item. Please try again.');
+            }
+        }
+
+        // Calculate total for items
+        function calculateTotal() {
+            try {
+                const total = currentItems.reduce((sum, item) => sum + (item.quantity * item.price || 0), 0);
+                document.getElementById('itemTotal').textContent = total.toFixed(2);
+            } catch (error) {
+                console.error('Error calculating total:', error);
+                alert('Error calculating total. Please check your items.');
+            }
+        }
+
+        // Submit expense (add or edit)
+        function submitExpense() {
+            try {
+                const description = sanitizeInput(document.getElementById('description').value.trim());
+                const [currency, symbol] = document.getElementById('currency').value.split('|');
+                const category = document.getElementById('category').value;
+                const date = document.getElementById('date').value;
+                const amount = parseFloat(document.getElementById('itemTotal').textContent);
+
+                if (!description) {
+                    alert('Please enter a description.');
+                    return;
+                }
+                if (!category) {
+                    alert('Please select a category.');
+                    return;
+                }
+                if (!date) {
+                    alert('Please select a date.');
+                    return;
+                }
+                if (currentItems.length === 0) {
+                    alert('Please add at least one item.');
+                    return;
+                }
+                if (isNaN(amount) || amount <= 0) {
+                    alert('Please calculate a valid total amount.');
+                    return;
+                }
+
+                const expense = { id: editId || Date.now(), description, currency, symbol, category, date, items: [...currentItems], amount };
+                if (editId) {
+                    expenses = expenses.map(exp => exp.id === editId ? expense : exp);
+                } else {
+                    expenses.push(expense);
+                }
+                saveExpenses();
+                updateExpenseList();
+                updateTotal();
+                updateChart();
+                cancelEdit();
+            } catch (error) {
+                console.error('Error submitting expense:', error);
+                alert('Error saving expense. Please check your inputs and browser console (F12).');
+            }
+        }
+
+        // Edit expense
+        function editExpense(id) {
+            try {
+                const expense = expenses.find(exp => exp.id === id);
+                if (expense) {
+                    editId = id;
+                    currentItems = [...expense.items];
+                    document.getElementById('description').value = expense.description || '';
+                    document.getElementById('currency').value = `${expense.currency}|${expense.symbol}` || 'INR|₹';
+                    document.getElementById('category').value = expense.category || 'Food';
+                    document.getElementById('date').value = expense.date || '';
+                    document.getElementById('formTitle').textContent = 'Edit Expense';
+                    document.getElementById('submitButton').innerHTML = '<i class="fas fa-save mr-2"></i> Save Changes';
+                    document.getElementById('cancelEdit').classList.remove('hidden');
+                    updateItemList();
+                    calculateTotal();
+                } else {
+                    alert('Expense not found.');
+                }
+            } catch (error) {
+                console.error('Error editing expense:', error);
+                alert('Error loading expense for editing. Please check browser console (F12).');
+            }
+        }
+
+        // Cancel edit
+        function cancelEdit() {
+            try {
+                editId = null;
+                currentItems = [];
+                document.getElementById('formTitle').textContent = 'Add New Expense';
+                document.getElementById('submitButton').innerHTML = '<i class="fas fa-save mr-2"></i> Save Expense';
+                document.getElementById('cancelEdit').classList.add('hidden');
+                clearForm();
+                clearItemInputs();
+                updateItemList();
+                document.getElementById('itemTotal').textContent = '0.00';
+            } catch (error) {
+                console.error('Error canceling edit:', error);
+                alert('Error resetting form. Please try again.');
+            }
+        }
+
+        // Update expense list display
+        function updateExpenseList() {
+            try {
+                const expenseList = document.getElementById('expenseList');
+                expenseList.innerHTML = '';
+                const filteredExpenses = filterExpenses();
+                filteredExpenses.forEach(expense => {
+                    const li = document.createElement('li');
+                    li.className = 'py-4 flex flex-col sm:flex-row justify-between items-start hover:bg-gray-50 dark:hover:bg-gray-800 transition-all';
+                    const itemsHtml = (expense.items || []).map(item => {
+                        const totalItemPrice = (item.quantity || 0) * (item.price || 0);
+                        return `<li class="text-sm">${item.name || 'Unknown'} (Qty: ${item.quantity || 0} ${item.unit || 'Unknown'}, Per ${item.unit || 'unit'}: ${expense.symbol || '₹'}${Number(item.price || 0).toFixed(2)}, Total: ${expense.symbol || '₹'}${Number(totalItemPrice).toFixed(2)})</li>`;
+                    }).join('');
+                    li.innerHTML = `
+                        <div class="flex items-start">
+                            <i class="fas fa-${getCategoryIcon(expense.category)} mr-3 text-blue-600 dark:text-blue-400 mt-1"></i>
+                            <div>
+                                <span class="font-semibold">${expense.description || 'No Description'}</span><br>
+                                ${expense.symbol || '₹'}${Number(expense.amount || 0).toFixed(2)} (${expense.currency || 'INR'}, ${expense.category || 'Other'}) on ${expense.date || 'Unknown'}<br>
+                                <div class="mt-2 text-sm">Items:</div>
+                                <ul class="list-disc pl-5 text-sm">${itemsHtml}</ul>
+                            </div>
+                        </div>
+                        <div class="flex gap-3 mt-3 sm:mt-0">
+                            <button onclick="editExpense(${expense.id})" class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 tooltip p-2" data-tooltip="Edit Expense">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteExpense(${expense.id})" class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 tooltip p-2" data-tooltip="Delete Expense">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                            <button onclick="downloadBill(${expense.id})" class="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300 tooltip p-2" data-tooltip="Download Bill as PDF">
+                                <i class="fas fa-file-pdf"></i>
+                            </button>
+                        </div>
+                    `;
+                    expenseList.appendChild(li);
+                });
+            } catch (error) {
+                console.error('Error updating expense list:', error);
+                alert('Error displaying expenses. Please check browser console (F12) or clear localStorage.');
+            }
+        }
+
+        // Get icon for category
+        function getCategoryIcon(category) {
+            const icons = {
+                Food: 'utensils',
+                Transport: 'car',
+                Entertainment: 'film',
+                Bills: 'file-invoice-dollar',
+                Other: 'tags'
+            };
+            return icons[category] || 'tags';
+        }
+
+        // Filter expenses
+        function filterExpenses() {
+            try {
+                const category = document.getElementById('categoryFilter').value || 'All';
+                const currency = document.getElementById('currencyFilter').value || 'All';
+                const date = document.getElementById('dateFilter').value;
+                let filtered = expenses;
+                if (category !== 'All') {
+                    filtered = filtered.filter(exp => exp.category === category);
+                }
+                if (currency !== 'All') {
+                    filtered = filtered.filter(exp => exp.currency === currency);
+                }
+                if (date) {
+                    filtered = filtered.filter(exp => exp.date === date);
+                }
+                return filtered;
+            } catch (error) {
+                console.error('Error filtering expenses:', error);
+                return expenses;
+            }
+        }
+
+        // Update total expenses
+        function updateTotal() {
+            try {
+                const filteredExpenses = filterExpenses();
+                const totalsByCurrency = filteredExpenses.reduce((acc, expense) => {
+                    acc[expense.currency] = (acc[expense.currency] || 0) + (expense.amount || 0);
+                    return acc;
+                }, {});
+                const totalText = Object.entries(totalsByCurrency)
+                    .map(([currency, total]) => `${currencySymbols[currency] || '₹'}${Number(total).toFixed(2)} ${currency}`)
+                    .join(', ');
+                document.getElementById('total').textContent = totalText || '0.00';
+            } catch (error) {
+                console.error('Error updating total:', error);
+                alert('Error calculating total expenses. Please check browser console (F12).');
+            }
+        }
+
+        // Update chart
+        function updateChart() {
+            try {
+                if (!window.Chart) {
+                    console.warn('Chart.js not loaded.');
+                    return;
+                }
+                const filteredExpenses = filterExpenses();
+                const categoryTotals = filteredExpenses.reduce((acc, expense) => {
+                    acc[expense.category] = (acc[expense.category] || 0) + (expense.amount || 0);
+                    return acc;
+                }, {});
+                const ctx = document.getElementById('expenseChart').getContext('2d');
+                if (chart) chart.destroy();
+                chart = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: Object.keys(categoryTotals),
+                        datasets: [{
+                            data: Object.values(categoryTotals),
+                            backgroundColor: ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed'],
+                            borderColor: ['#1e40af', '#166534', '#d97706', '#b91c1c', '#6d28d9'],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { 
+                                position: 'top', 
+                                labels: { 
+                                    color: 'var(--text-color)', 
+                                    font: { 
+                                        size: window.innerWidth < 480 ? 10 : 12, 
+                                        weight: '500' 
+                                    } 
+                                } 
+                            },
+                            title: { 
+                                display: true, 
+                                text: 'Expenses by Category', 
+                                color: 'var(--text-color)', 
+                                font: { 
+                                    size: window.innerWidth < 480 ? 14 : 16, 
+                                    weight: '600' 
+                                } 
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: context => {
+                                        const category = context.label;
+                                        const value = context.raw;
+                                        const currency = document.getElementById('currencyFilter').value;
+                                        return `${category}: ${currency === 'All' ? '' : currencySymbols[filteredExpenses[0]?.currency || 'INR']}${Number(value).toFixed(2)}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error updating chart:', error);
+                alert('Error rendering chart. Please ensure internet connection and check browser console (F12).');
+            }
+        }
+
+        // Delete expense
+        function deleteExpense(id) {
+            try {
+                expenses = expenses.filter(expense => expense.id !== id);
+                saveExpenses();
+                updateExpenseList();
+                updateTotal();
+                updateChart();
+            } catch (error) {
+                console.error('Error deleting expense:', error);
+                alert('Error deleting expense. Please check browser console (F12).');
+            }
+        }
+
+        // Clear form inputs
+        function clearForm() {
+            try {
+                document.getElementById('description').value = '';
+                document.getElementById('currency').value = 'INR|₹';
+                document.getElementById('category').value = 'Food';
+                document.getElementById('date').value = '';
+                currentItems = [];
+                updateItemList();
+                document.getElementById('itemTotal').textContent = '0.00';
+            } catch (error) {
+                console.error('Error clearing form:', error);
+                alert('Error resetting form. Please try again.');
+            }
+        }
+
+        // Clear item inputs
+        function clearItemInputs() {
+            try {
+                document.getElementById('itemName').value = '';
+                document.getElementById('itemQuantity').value = '';
+                document.getElementById('itemUnit').value = 'Piece';
+                document.getElementById('itemPrice').value = '';
+                document.getElementById('itemTotalPrice').value = '';
+            } catch (error) {
+                console.error('Error clearing item inputs:', error);
+                alert('Error resetting item inputs. Please try again.');
+            }
+        }
+
+        // Save expenses to localStorage
+        function saveExpenses() {
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    localStorage.setItem('expenses', JSON.stringify(expenses));
+                } else {
+                    throw new Error('localStorage is not supported.');
+                }
+            } catch (error) {
+                console.error('Error saving to localStorage:', error);
+                alert('Failed to save expenses. Please ensure localStorage is enabled in your browser.');
+            }
+        }
+
+        // Export expenses to JSON
+        function exportExpenses() {
+            try {
+                const blob = new Blob([JSON.stringify(expenses, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `expenses_${new Date().toISOString().split('T')[0]}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 100);
+            } catch (error) {
+                console.error('Error exporting expenses:', error);
+                alert('Failed to export expenses. Please check browser console (F12).');
+            }
+        }
+
+        // Import expenses from JSON
+        function importExpenses(event) {
+            try {
+                const file = event.target.files[0];
+                if (!file || file.type !== 'application/json') {
+                    alert('Please upload a valid JSON file.');
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const importedExpenses = JSON.parse(e.target.result);
+                        if (Array.isArray(importedExpenses) && importedExpenses.every(exp =>
+                            exp.id && exp.description && exp.currency && exp.symbol && exp.category && exp.date && Array.isArray(exp.items) &&
+                            exp.items.every(item => item.name && typeof item.quantity === 'number' && item.unit && typeof item.price === 'number') && typeof exp.amount === 'number'
+                        )) {
+                            expenses = importedExpenses;
+                            saveExpenses();
+                            updateExpenseList();
+                            updateTotal();
+                            updateChart();
+                            alert('Expenses imported successfully!');
+                        } else {
+                            alert('Invalid file format. Ensure it contains valid expense data with units.');
+                        }
+                    } catch (error) {
+                        console.error('Error parsing JSON:', error);
+                        alert('Error importing file: Invalid JSON format. Check browser console (F12).');
+                    }
+                };
+                reader.onerror = () => {
+                    alert('Error reading file. Please try again.');
+                };
+                reader.readAsText(file);
+            } catch (error) {
+                console.error('Error importing expenses:', error);
+                alert('Error importing expenses. Please check browser console (F12).');
+            }
+        }
+
+        // Download bill as PDF
+        function downloadBill(id) {
+            try {
+                const expense = expenses.find(exp => exp.id === id);
+                if (!expense) {
+                    alert('Expense not found.');
+                    return;
+                }
+                if (!window.jspdf) {
+                    alert('PDF library not loaded. Please check your internet connection.');
+                    return;
+                }
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                doc.setFontSize(16);
+                doc.text('Expense Bill', 20, 20);
+                doc.setFontSize(12);
+                doc.text(`Description: ${expense.description || 'No Description'}`, 20, 30);
+                doc.text(`Date: ${expense.date || 'Unknown'}`, 20, 40);
+                doc.text(`Category: ${expense.category || 'Other'}`, 20, 50);
+                doc.text(`Total Amount: ${expense.symbol || '₹'}${Number(expense.amount || 0).toFixed(2)} (${expense.currency || 'INR'})`, 20, 60);
+                doc.text('Items:', 20, 70);
+                let y = 80;
+                (expense.items || []).forEach(item => {
+                    const totalItemPrice = (item.quantity || 0) * (item.price || 0);
+                    doc.text(`- ${item.name || 'Unknown'} (Qty: ${item.quantity || 0} ${item.unit || 'Unknown'}, Per ${item.unit || 'unit'}: ${expense.symbol || '₹'}${Number(item.price || 0).toFixed(2)}, Total: ${expense.symbol || '₹'}${Number(totalItemPrice).toFixed(2)})`, 30, y);
+                    y += 10;
+                });
+                doc.save(`bill_${expense.description || 'expense'}_${expense.date || 'unknown'}.pdf`);
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                alert('Error generating PDF. Please check internet connection and browser console (F12).');
+            }
+        }
+
+        // Toggle dark mode
+        function toggleDarkMode() {
+            try {
+                document.documentElement.classList.toggle('dark');
+                const isDark = document.documentElement.classList.contains('dark');
+                localStorage.setItem('darkMode', isDark);
+                document.getElementById('themeIcon').className = isDark ? 'fas fa-sun text-xl' : 'fas fa-moon text-xl';
+                updateChart();
+            } catch (error) {
+                console.error('Error toggling dark mode:', error);
+                alert('Error toggling dark mode. Please check browser console (F12).');
+            }
+        }
+
+        // Load theme from localStorage
+        function loadTheme() {
+            try {
+                const darkMode = localStorage.getItem('darkMode') === 'true';
+                if (darkMode) {
+                    document.documentElement.classList.add('dark');
+                    document.getElementById('themeIcon').className = 'fas fa-sun text-xl';
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    document.getElementById('themeIcon').className = 'fas fa-moon text-xl';
+                }
+            } catch (error) {
+                console.error('Error loading theme:', error);
+                alert('Error loading theme. Please check browser settings and console (F12).');
+            }
+        }
+    </script>
+</body>
+</html>
